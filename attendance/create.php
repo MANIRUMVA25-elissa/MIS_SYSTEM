@@ -1,0 +1,11 @@
+<?php
+require_once __DIR__.'/../includes/auth_check.php'; require_once __DIR__.'/../config/database.php'; require_once __DIR__.'/../includes/session.php'; require_once __DIR__.'/../includes/functions.php';
+$pageTitle='Record Attendance'; $activePage='attendance'; $error='';
+$students=$conn->query("SELECT id,registration_number,full_name FROM students ORDER BY full_name");
+if($_SERVER['REQUEST_METHOD']==='POST'){verify_csrf();$sid=(int)($_POST['student_id']??0);$date=$_POST['attendance_date']??date('Y-m-d');$status=$_POST['status']??'Present';$remarks=trim($_POST['remarks']??'');
+if(!$sid || !in_array($status,['Present','Absent','Late','Excused'],true)) $error='Select a valid student and attendance status.';
+else {$stmt=$conn->prepare("INSERT INTO attendance(student_id,attendance_date,status,remarks) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE status=VALUES(status),remarks=VALUES(remarks)");$stmt->bind_param('isss',$sid,$date,$status,$remarks);if($stmt->execute()){flash('Attendance saved.');header('Location: index.php?date='.urlencode($date));exit;} $error='Could not save attendance.';}}
+require __DIR__.'/../includes/header.php';
+?>
+<div class="form-card"><h3 style="margin-bottom:18px">Record Student Attendance</h3><?php if($error): ?><div class="alert error"><?= e($error) ?></div><?php endif; ?>
+<form method="post"><?= csrf_field() ?><div class="form-grid"><div class="field full"><label>Student</label><select name="student_id" required><option value="">Choose student</option><?php if($students):while($s=$students->fetch_assoc()): ?><option value="<?= (int)$s['id'] ?>"><?= e($s['registration_number'].' — '.$s['full_name']) ?></option><?php endwhile;endif; ?></select></div><div class="field"><label>Date</label><input type="date" name="attendance_date" value="<?= date('Y-m-d') ?>" required></div><div class="field"><label>Status</label><select name="status"><option>Present</option><option>Absent</option><option>Late</option><option>Excused</option></select></div><div class="field full"><label>Remarks</label><textarea name="remarks"></textarea></div></div><div class="form-actions"><button class="btn">Save Attendance</button><a class="btn btn-light" href="index.php">Cancel</a></div></form></div><?php require __DIR__.'/../includes/footer.php'; ?>
